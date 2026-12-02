@@ -1,12 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ErrorState, Loading } from '../components/StateViews'
-import { createJudge, getJudges } from '../services/judgeService'
+import { getJudges } from '../services/judgeService'
 import { useAuthStore } from '../store/authStore'
 import type { Judge } from '../types'
 import logo from '../assets/logo.png'
-
-const NEW_JUDGE = 'new'
 
 const fieldClass =
   'w-full rounded-md border border-(--border-color) bg-(--white-color) px-3 py-2.5 text-sm text-(--dark-color) outline-none focus:border-(--primary-color)'
@@ -15,7 +13,6 @@ export default function Login() {
   const { judge, login } = useAuthStore()
   const [judges, setJudges] = useState<Judge[]>([])
   const [selectedId, setSelectedId] = useState('')
-  const [newName, setNewName] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -24,9 +21,12 @@ export default function Login() {
   const fetchJudges = () => {
     setLoading(true)
     setError(null)
+
     getJudges()
       .then(setJudges)
-      .catch((e) => setError(e instanceof Error ? e.message : 'Failed to load judges'))
+      .catch((e) =>
+        setError(e instanceof Error ? e.message : 'Failed to load judges')
+      )
       .finally(() => setLoading(false))
   }
 
@@ -36,11 +36,9 @@ export default function Login() {
 
   if (judge) return <Navigate to="/" replace />
 
-  const isNew = judges.length === 0 || selectedId === NEW_JUDGE
-  const cleanName = newName.trim().replace(/\s+/g, ' ')
-  const canSubmit = !submitting && (isNew ? cleanName.length > 0 : selectedId !== '')
+  const canSubmit = !submitting && selectedId !== ''
 
-  const handleSubmit = async (e: FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!canSubmit) return
 
@@ -48,19 +46,15 @@ export default function Login() {
     setSubmitError(null)
 
     try {
-      let chosen: Judge | undefined
+      const chosen = judges.find((j) => j.id === selectedId)
 
-      if (isNew) {
-        chosen =
-          judges.find((j) => j.name.toLowerCase() === cleanName.toLowerCase()) ??
-          (await createJudge(cleanName))
-      } else {
-        chosen = judges.find((j) => j.id === selectedId)
+      if (chosen) {
+        login(chosen)
       }
-
-      if (chosen) login(chosen)
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Login failed. Please try again.')
+      setSubmitError(
+        err instanceof Error ? err.message : 'Login failed. Please try again.'
+      )
     } finally {
       setSubmitting(false)
     }
@@ -73,67 +67,45 @@ export default function Login() {
           <img
             src={logo}
             alt="RIXON 26"
-            className="w-44 h-auto object-contain"
+            className="h-auto w-44 object-contain"
           />
+
           <p className="mt-2 text-center text-sm text-(--text-color)">
             Simple and fair hackathon judging
           </p>
         </div>
 
         {loading && <Loading />}
-        {!loading && error && <ErrorState message={error} onRetry={fetchJudges} />}
+
+        {!loading && error && (
+          <ErrorState message={error} onRetry={fetchJudges} />
+        )}
 
         {!loading && !error && (
           <form onSubmit={handleSubmit} className="space-y-4">
-            {judges.length > 0 && (
-              <div>
-                <label
-                  htmlFor="judge"
-                  className="mb-1.5 block text-sm font-medium text-(--dark-color)"
-                >
-                  Select your name
-                </label>
+            <div>
+              <label
+                htmlFor="judge"
+                className="mb-1.5 block text-sm font-medium text-(--dark-color)"
+              >
+                Select your name
+              </label>
 
-                <select
-                  id="judge"
-                  value={selectedId}
-                  onChange={(e) => setSelectedId(e.target.value)}
-                  className={fieldClass}
-                >
-                  <option value="">Choose judge</option>
+              <select
+                id="judge"
+                value={selectedId}
+                onChange={(e) => setSelectedId(e.target.value)}
+                className={fieldClass}
+              >
+                <option value="">Choose judge</option>
 
-                  {judges.map((j) => (
-                    <option key={j.id} value={j.id}>
-                      {j.name}
-                    </option>
-                  ))}
-
-                  <option value={NEW_JUDGE}>My name is not listed</option>
-                </select>
-              </div>
-            )}
-
-            {isNew && (
-              <div>
-                <label
-                  htmlFor="name"
-                  className="mb-1.5 block text-sm font-medium text-(--dark-color)"
-                >
-                  Enter your name
-                </label>
-
-                <input
-                  id="name"
-                  type="text"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  maxLength={50}
-                  placeholder="Full name"
-                  autoFocus
-                  className={fieldClass}
-                />
-              </div>
-            )}
+                {judges.map((j) => (
+                  <option key={j.id} value={j.id}>
+                    {j.name}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {submitError && (
               <p className="text-sm text-(--danger-color)">
@@ -150,9 +122,13 @@ export default function Login() {
             </button>
           </form>
         )}
+
         <p className="mt-4 text-center text-sm">
           Admin?{' '}
-          <Link to="/admin/login" className="font-medium text-(--primary-color)">
+          <Link
+            to="/admin/login"
+            className="font-medium text-(--primary-color)"
+          >
             Sign in here
           </Link>
         </p>
