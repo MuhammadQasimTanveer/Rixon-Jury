@@ -3,12 +3,6 @@ drop table if exists scores cascade;
 drop table if exists criteria cascade;
 drop table if exists teams cascade;
 drop table if exists judges cascade;
-
-drop view if exists leaderboard;
-drop table if exists scores cascade;
-drop table if exists criteria cascade;
-drop table if exists teams cascade;
-drop table if exists judges cascade;
 drop table if exists admins cascade;
 
 create table judges (
@@ -70,7 +64,6 @@ alter table criteria enable row level security;
 alter table scores enable row level security;
 alter table admins enable row level security;
 
--- Public/Judge access
 create policy "read judges"
 on judges
 for select
@@ -101,7 +94,6 @@ for insert
 to anon
 with check (true);
 
--- Admin access
 create policy "admin self read"
 on admins
 for select
@@ -114,8 +106,7 @@ for select
 to authenticated
 using (
   exists (
-    select 1
-    from admins
+    select 1 from admins
     where id = (select auth.uid())
   )
 );
@@ -126,8 +117,35 @@ for insert
 to authenticated
 with check (
   exists (
-    select 1
-    from admins
+    select 1 from admins
+    where id = (select auth.uid())
+  )
+);
+
+create policy "admin update teams"
+on teams
+for update
+to authenticated
+using (
+  exists (
+    select 1 from admins
+    where id = (select auth.uid())
+  )
+)
+with check (
+  exists (
+    select 1 from admins
+    where id = (select auth.uid())
+  )
+);
+
+create policy "admin delete teams"
+on teams
+for delete
+to authenticated
+using (
+  exists (
+    select 1 from admins
     where id = (select auth.uid())
   )
 );
@@ -138,8 +156,7 @@ for select
 to authenticated
 using (
   exists (
-    select 1
-    from admins
+    select 1 from admins
     where id = (select auth.uid())
   )
 );
@@ -150,8 +167,35 @@ for insert
 to authenticated
 with check (
   exists (
-    select 1
-    from admins
+    select 1 from admins
+    where id = (select auth.uid())
+  )
+);
+
+create policy "admin update judges"
+on judges
+for update
+to authenticated
+using (
+  exists (
+    select 1 from admins
+    where id = (select auth.uid())
+  )
+)
+with check (
+  exists (
+    select 1 from admins
+    where id = (select auth.uid())
+  )
+);
+
+create policy "admin delete judges"
+on judges
+for delete
+to authenticated
+using (
+  exists (
+    select 1 from admins
     where id = (select auth.uid())
   )
 );
@@ -162,8 +206,18 @@ for select
 to authenticated
 using (
   exists (
-    select 1
-    from admins
+    select 1 from admins
+    where id = (select auth.uid())
+  )
+);
+
+create policy "admin read criteria"
+on criteria
+for select
+to authenticated
+using (
+  exists (
+    select 1 from admins
     where id = (select auth.uid())
   )
 );
@@ -171,5 +225,8 @@ using (
 grant select on leaderboard to anon;
 grant select on leaderboard to authenticated;
 
-grant select on admins, teams, judges, criteria, scores to authenticated;
-grant insert on teams, judges to authenticated;
+grant select on admins to authenticated;
+grant select, insert, update, delete on teams to authenticated;
+grant select, insert, update, delete on judges to authenticated;
+grant select on criteria to authenticated;
+grant select on scores to authenticated;

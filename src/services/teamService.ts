@@ -19,3 +19,19 @@ export async function createTeam(team: Omit<Team, 'id'>): Promise<Team> {
   if (error) throw new Error(error.message)
   return data
 }
+
+export async function updateTeam(id: string, team: Omit<Team, 'id'>): Promise<Team> {
+  const { data, error } = await supabase
+    .from('teams')
+    .update(team)
+    .eq('id', id)
+    .select('id, name, project_title, track')
+    .single()
+  if (error) throw new Error(error.message)
+  return data
+}
+
+export async function deleteTeam(id: string): Promise<void> {
+  const { error } = await supabase.from('teams').delete().eq('id', id).select('id').single()
+  if (error) throw new Error(error.message)
+}

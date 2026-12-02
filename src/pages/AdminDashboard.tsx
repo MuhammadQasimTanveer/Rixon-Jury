@@ -1,11 +1,22 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { LogOut, RefreshCw, ShieldCheck, Users, UserRound, Trophy, type LucideIcon } from 'lucide-react'
+import {
+  LogOut,
+  Pencil,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  Users,
+  UserRound,
+  Trophy,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import { supabase } from '../lib/supabase'
-import { createJudge, getJudges } from '../services/judgeService'
+import { createJudge, deleteJudge, getJudges, updateJudge } from '../services/judgeService'
 import { getLeaderboard } from '../services/scoreService'
-import { createTeam, getTeams } from '../services/teamService'
+import { createTeam, deleteTeam, getTeams, updateTeam } from '../services/teamService'
 import type { Judge, LeaderboardRow, Team } from '../types'
 import logo from '../assets/logo.png'
 
@@ -29,6 +40,9 @@ export default function AdminDashboard() {
   const [judgeName, setJudgeName] = useState('')
   const [savingTeam, setSavingTeam] = useState(false)
   const [savingJudge, setSavingJudge] = useState(false)
+  const [editingTeamId, setEditingTeamId] = useState<string | null>(null)
+  const [editingJudgeId, setEditingJudgeId] = useState<string | null>(null)
+  const [deletingRecord, setDeletingRecord] = useState<string | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
 
   const loadOverview = useCallback(async () => {
@@ -95,49 +109,121 @@ export default function AdminDashboard() {
     if (access === 'ready') void loadOverview()
   }, [access, loadOverview])
 
-  const handleAddTeam = async (event: FormEvent) => {
+  const handleSaveTeam = async (event: FormEvent) => {
     event.preventDefault()
     const name = teamName.trim()
-    if (!name || savingTeam) return
+    if (!name || savingTeam || savingJudge || deletingRecord) return
 
     setSavingTeam(true)
     setFormError(null)
     try {
-      const team = await createTeam({
+      const values = {
         name,
         project_title: projectTitle.trim() || null,
         track: track.trim() || null,
-      })
-      setTeams((current) => [...current, team].sort((a, b) => a.name.localeCompare(b.name)))
+      }
+      const team = editingTeamId
+        ? await updateTeam(editingTeamId, values)
+        : await createTeam(values)
+      setTeams((current) =>
+        [...current.filter((item) => item.id !== team.id), team].sort((a, b) =>
+          a.name.localeCompare(b.name)
+        )
+      )
+      setLeaderboard((current) =>
+        current.map((row) =>
+          row.team_id === team.id ? { ...row, team_name: team.name } : row
+        )
+      )
+      setEditingTeamId(null)
       setTeamName('')
       setProjectTitle('')
       setTrack('')
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Failed to add team.')
+      setFormError(error instanceof Error ? error.message : 'Failed to save team.')
     } finally {
       setSavingTeam(false)
     }
   }
 
-  const handleAddJudge = async (event: FormEvent) => {
+  const handleSaveJudge = async (event: FormEvent) => {
     event.preventDefault()
     const name = judgeName.trim()
-    if (!name || savingJudge) return
+    if (!name || savingTeam || savingJudge || deletingRecord) return
 
     setSavingJudge(true)
     setFormError(null)
     try {
-      const judge = await createJudge(name)
+      const judge = editingJudgeId
+        ? await updateJudge(editingJudgeId, name)
+        : await createJudge(name)
       setJudges((current) =>
-        current.some((existing) => existing.id === judge.id)
-          ? current
-          : [...current, judge].sort((a, b) => a.name.localeCompare(b.name))
+        [...current.filter((existing) => existing.id !== judge.id), judge].sort((a, b) =>
+          a.name.localeCompare(b.name)
+        )
       )
+      setEditingJudgeId(null)
       setJudgeName('')
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Failed to add judge.')
+      setFormError(error instanceof Error ? error.message : 'Failed to save judge.')
     } finally {
       setSavingJudge(false)
+    }
+  }
+
+  const handleDeleteTeam = async (team: Team) => {
+    if (
+      deletingRecord ||
+      savingTeam ||
+      savingJudge ||
+      !window.confirm(`Delete ${team.name}? This also permanently deletes its submitted scores.`)
+    ) {
+      return
+    }
+
+    setDeletingRecord(`team:${team.id}`)
+    setFormError(null)
+    try {
+      await deleteTeam(team.id)
+      setTeams((current) => current.filter((item) => item.id !== team.id))
+      setLeaderboard((current) => current.filter((row) => row.team_id !== team.id))
+      if (editingTeamId === team.id) {
+        setEditingTeamId(null)
+        setTeamName('')
+        setProjectTitle('')
+        setTrack('')
+      }
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Failed to delete team.')
+    } finally {
+      setDeletingRecord(null)
+    }
+  }
+
+  const handleDeleteJudge = async (judge: Judge) => {
+    if (
+      deletingRecord ||
+      savingTeam ||
+      savingJudge ||
+      !window.confirm(`Delete ${judge.name}? This also permanently deletes this judge's submitted scores.`)
+    ) {
+      return
+    }
+
+    setDeletingRecord(`judge:${judge.id}`)
+    setFormError(null)
+    try {
+      await deleteJudge(judge.id)
+      setJudges((current) => current.filter((item) => item.id !== judge.id))
+      if (editingJudgeId === judge.id) {
+        setEditingJudgeId(null)
+        setJudgeName('')
+      }
+      await loadOverview()
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : 'Failed to delete judge.')
+    } finally {
+      setDeletingRecord(null)
     }
   }
 
@@ -205,7 +291,7 @@ export default function AdminDashboard() {
           <div>
             <p className="text-sm font-medium text-(--primary-color)">RIXON 26 · ADMIN</p>
             <h1 className="mt-1 text-2xl font-semibold text-(--dark-color)">Event overview</h1>
-            <p className="mt-1 text-sm">Add teams and judges, and monitor scoring progress.</p>
+            <p className="mt-1 text-sm">Manage teams and judges, and monitor scoring progress.</p>
           </div>
           <button
             onClick={() => void loadOverview()}
@@ -236,9 +322,11 @@ export default function AdminDashboard() {
               <section className="rounded-lg border border-(--border-color) bg-(--white-color)">
                 <div className="border-b border-(--border-color) px-5 py-4">
                   <h2 className="font-semibold text-(--dark-color)">Teams</h2>
-                  <p className="mt-1 text-sm">Add a team using the fields stored in the teams table.</p>
+                  <p className="mt-1 text-sm">
+                    {editingTeamId ? 'Edit the selected team details.' : 'Add a team with its project title and track.'}
+                  </p>
                 </div>
-                <form onSubmit={handleAddTeam} className="grid gap-3 border-b border-(--border-color) p-5 sm:grid-cols-2">
+                <form onSubmit={handleSaveTeam} className="grid gap-3 border-b border-(--border-color) p-5 sm:grid-cols-2">
                   <input
                     value={teamName}
                     onChange={(event) => setTeamName(event.target.value)}
@@ -246,6 +334,7 @@ export default function AdminDashboard() {
                     aria-label="Team name"
                     maxLength={100}
                     required
+                    disabled={savingTeam || savingJudge || deletingRecord !== null}
                     className={fieldClass}
                   />
                   <input
@@ -254,6 +343,7 @@ export default function AdminDashboard() {
                     placeholder="Project title"
                     aria-label="Project title"
                     maxLength={200}
+                    disabled={savingTeam || savingJudge || deletingRecord !== null}
                     className={fieldClass}
                   />
                   <input
@@ -262,15 +352,35 @@ export default function AdminDashboard() {
                     placeholder="Track / domain"
                     aria-label="Track or domain"
                     maxLength={100}
+                    disabled={savingTeam || savingJudge || deletingRecord !== null}
                     className={fieldClass}
                   />
-                  <button
-                    type="submit"
-                    disabled={savingTeam}
-                    className="rounded-md bg-(--primary-color) px-4 py-2.5 text-sm font-medium text-(--white-color) disabled:opacity-50"
-                  >
-                    {savingTeam ? 'Adding...' : 'Add team'}
-                  </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      disabled={savingTeam || savingJudge || deletingRecord !== null}
+                      className="flex-1 rounded-md bg-(--primary-color) px-4 py-2.5 text-sm font-medium text-(--white-color) disabled:opacity-50"
+                    >
+                      {savingTeam ? 'Saving...' : editingTeamId ? 'Save team' : 'Add team'}
+                    </button>
+                    {editingTeamId && (
+                      <button
+                        type="button"
+                        disabled={savingTeam || savingJudge || deletingRecord !== null}
+                        onClick={() => {
+                          setEditingTeamId(null)
+                          setTeamName('')
+                          setProjectTitle('')
+                          setTrack('')
+                          setFormError(null)
+                        }}
+                        className="flex items-center gap-1 rounded-md border border-(--border-color) px-3 py-2 text-sm font-medium text-(--dark-color)"
+                      >
+                        <X size={15} />
+                        Cancel
+                      </button>
+                    )}
+                  </div>
                 </form>
                 {teams.length === 0 ? (
                   <EmptyState message="No teams have been added." />
@@ -287,6 +397,38 @@ export default function AdminDashboard() {
                             {team.track}
                           </span>
                         )}
+                        <div className="flex shrink-0 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTeamId(team.id)
+                              setTeamName(team.name)
+                              setProjectTitle(team.project_title ?? '')
+                              setTrack(team.track ?? '')
+                              setFormError(null)
+                            }}
+                            disabled={savingTeam || savingJudge || deletingRecord !== null}
+                            aria-label={`Edit ${team.name}`}
+                            title="Edit team"
+                            className="rounded-md p-2 text-(--primary-color) hover:bg-(--primary-color)/10 disabled:opacity-50"
+                          >
+                            <Pencil size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteTeam(team)}
+                            disabled={savingTeam || savingJudge || deletingRecord !== null}
+                            aria-label={`Delete ${team.name}`}
+                            title="Delete team and its submitted scores"
+                            className="rounded-md p-2 text-(--danger-color) hover:bg-(--danger-color)/10 disabled:opacity-50"
+                          >
+                            {deletingRecord === `team:${team.id}` ? (
+                              <RefreshCw size={16} className="animate-spin" />
+                            ) : (
+                              <Trash2 size={16} />
+                            )}
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>
@@ -296,9 +438,13 @@ export default function AdminDashboard() {
               <section className="rounded-lg border border-(--border-color) bg-(--white-color)">
                 <div className="border-b border-(--border-color) px-5 py-4">
                   <h2 className="font-semibold text-(--dark-color)">Judges</h2>
-                  <p className="mt-1 text-sm">Added judges appear in the judge sign-in list.</p>
+                  <p className="mt-1 text-sm">
+                    {editingJudgeId
+                      ? 'Edit the selected judge name.'
+                      : 'Added judges appear in the judge sign-in dropdown.'}
+                  </p>
                 </div>
-                <form onSubmit={handleAddJudge} className="flex gap-3 border-b border-(--border-color) p-5">
+                <form onSubmit={handleSaveJudge} className="flex gap-3 border-b border-(--border-color) p-5">
                   <input
                     value={judgeName}
                     onChange={(event) => setJudgeName(event.target.value)}
@@ -306,23 +452,69 @@ export default function AdminDashboard() {
                     aria-label="Judge name"
                     maxLength={50}
                     required
+                    disabled={savingTeam || savingJudge || deletingRecord !== null}
                     className={fieldClass}
                   />
                   <button
                     type="submit"
-                    disabled={savingJudge}
+                    disabled={savingTeam || savingJudge || deletingRecord !== null}
                     className="shrink-0 rounded-md bg-(--primary-color) px-4 py-2.5 text-sm font-medium text-(--white-color) disabled:opacity-50"
                   >
-                    {savingJudge ? 'Adding...' : 'Add judge'}
+                    {savingJudge ? 'Saving...' : editingJudgeId ? 'Save judge' : 'Add judge'}
                   </button>
+                  {editingJudgeId && (
+                    <button
+                      type="button"
+                      disabled={savingTeam || savingJudge || deletingRecord !== null}
+                      onClick={() => {
+                        setEditingJudgeId(null)
+                        setJudgeName('')
+                        setFormError(null)
+                      }}
+                      aria-label="Cancel judge edit"
+                      className="rounded-md border border-(--border-color) px-3 py-2 text-sm font-medium text-(--dark-color)"
+                    >
+                      Cancel
+                    </button>
+                  )}
                 </form>
                 {judges.length === 0 ? (
                   <EmptyState message="No judges have been added." />
                 ) : (
                   <ul className="divide-y divide-(--border-color)">
                     {judges.map((judge) => (
-                      <li key={judge.id} className="px-5 py-3 font-medium text-(--dark-color)">
-                        {judge.name}
+                      <li key={judge.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                        <span className="font-medium text-(--dark-color)">{judge.name}</span>
+                        <div className="flex shrink-0 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingJudgeId(judge.id)
+                              setJudgeName(judge.name)
+                              setFormError(null)
+                            }}
+                            disabled={savingTeam || savingJudge || deletingRecord !== null}
+                            aria-label={`Edit ${judge.name}`}
+                            title="Edit judge"
+                            className="rounded-md p-2 text-(--primary-color) hover:bg-(--primary-color)/10 disabled:opacity-50"
+                          >
+                            <Pencil size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteJudge(judge)}
+                            disabled={savingTeam || savingJudge || deletingRecord !== null}
+                            aria-label={`Delete ${judge.name}`}
+                            title="Delete judge and their submitted scores"
+                            className="rounded-md p-2 text-(--danger-color) hover:bg-(--danger-color)/10 disabled:opacity-50"
+                          >
+                            {deletingRecord === `judge:${judge.id}` ? (
+                              <RefreshCw size={16} className="animate-spin" />
+                            ) : (
+                              <Trash2 size={16} />
+                            )}
+                          </button>
+                        </div>
                       </li>
                     ))}
                   </ul>
