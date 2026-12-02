@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { ErrorState, Loading } from '../components/StateViews'
 import { createJudge, getJudges } from '../services/judgeService'
 import { useAuthStore } from '../store/authStore'
@@ -150,6 +150,12 @@ export default function Login() {
             </button>
           </form>
         )}
+        <p className="mt-4 text-center text-sm">
+          Admin?{' '}
+          <Link to="/admin/login" className="font-medium text-(--primary-color)">
+            Sign in here
+          </Link>
+        </p>
       </div>
     </div>
   )

@@ -1,14 +1,17 @@
+import { MAX_SCORE } from '../types'
+
 interface ScoreInputProps {
   value?: number
   onChange: (score: number) => void
   disabled?: boolean
 }
 
-const SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+// 0 to MAX_SCORE
+const SCORES = Array.from({ length: MAX_SCORE + 1 }, (_, i) => i)
 
 export default function ScoreInput({ value, onChange, disabled }: ScoreInputProps) {
   return (
-    <div className="grid grid-cols-5 gap-2 sm:grid-cols-10" role="group">
+    <div className="grid max-w-md grid-cols-6 gap-2" role="group">
       {SCORES.map((n) => {
         const selected = value === n
         return (

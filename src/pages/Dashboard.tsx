@@ -54,7 +54,8 @@ export default function Dashboard() {
             >
               <div className="min-w-0">
                 <p className="font-medium text-(--dark-color)">{team.name}</p>
-                {team.description && <p className="truncate text-sm">{team.description}</p>}
+                {team.project_title && <p className="truncate text-sm">{team.project_title}</p>}
+                {team.track && <p className="text-xs">{team.track}</p>}
               </div>
 
               <div className="flex shrink-0 items-center gap-3">

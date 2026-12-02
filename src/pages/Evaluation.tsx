@@ -5,6 +5,7 @@ import ScoreInput from '../components/ScoreInput'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import { useAuthStore } from '../store/authStore'
 import { useEvaluationStore } from '../store/evaluationStore'
+import { MAX_SCORE, TOTAL_MARKS } from '../types'
 
 export default function Evaluation() {
   const { teamId } = useParams()
@@ -23,16 +24,26 @@ export default function Evaluation() {
   const team = teams.find((t) => t.id === teamId)
   if (!team) return <EmptyState message="Team not found." />
   if (criteria.length === 0) return <EmptyState message="No evaluation criteria added yet." />
+  if (criteria.length !== TOTAL_MARKS / MAX_SCORE) {
+    return (
+      <ErrorState
+        message={`The rubric must contain ${TOTAL_MARKS / MAX_SCORE} criteria. Check the criteria in seed.sql.`}
+      />
+    )
+  }
 
   const saved = scores.filter((s) => s.team_id === team.id)
   const isSubmitted = criteria.every((c) => saved.some((s) => s.criterion_id === c.id))
 
+  // After submission show the saved scores, read only
   const current: Record<string, number> = isSubmitted
     ? Object.fromEntries(saved.map((s) => [s.criterion_id, s.score]))
     : values
 
   const scoredCount = criteria.filter((c) => current[c.id] !== undefined).length
   const isComplete = scoredCount === criteria.length
+  const total = criteria.reduce((sum, c) => sum + (current[c.id] ?? 0), 0)
+  const maxTotal = TOTAL_MARKS
 
   const handleSubmit = async () => {
     if (!isComplete || submitting) return
@@ -60,54 +71,92 @@ export default function Evaluation() {
       </Link>
 
       <div className="rounded-lg border border-(--border-color) bg-(--white-color) p-6">
-        <h1 className="text-xl font-semibold text-(--dark-color)">{team.name}</h1>
-        {team.description && <p className="mt-2 text-sm">{team.description}</p>}
+        <p className="text-xs font-medium uppercase tracking-wide text-(--text-color)">Team Name</p>
+        <h1 className="mt-1 text-xl font-semibold text-(--dark-color)">{team.name}</h1>
+        <dl className="mt-5 grid gap-4 border-t border-(--border-color) pt-4 sm:grid-cols-3">
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-(--text-color)">Track/Domain</dt>
+            <dd className="mt-1 text-sm font-medium text-(--dark-color)">{team.track || '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-(--text-color)">Project Title</dt>
+            <dd className="mt-1 text-sm font-medium text-(--dark-color)">{team.project_title || '—'}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-medium uppercase tracking-wide text-(--text-color)">Judge Name</dt>
+            <dd className="mt-1 text-sm font-medium text-(--dark-color)">{judge.name}</dd>
+          </div>
+        </dl>
       </div>
 
       {isSubmitted && (
-        <div className="flex items-center gap-2 rounded-md border border-(--success-color) bg-(--white-color) px-4 py-3 text-sm font-medium text-(--success-color)">
-          <CheckCircle2 size={16} />
-          You have already submitted scores for this team.
+        <div className="flex items-center gap-2 rounded-lg border border-(--success-color)/20 bg-(--success-color)/5 p-4 text-sm text-(--success-color)">
+          <CheckCircle2 size={18} />
+          <span>This scorecard has been submitted and is read-only.</span>
         </div>
       )}
 
-      <div className="divide-y divide-(--border-color) rounded-lg border border-(--border-color) bg-(--white-color)">
-        {criteria.map((c) => (
-          <div key={c.id} className="p-6">
-            <div className="mb-3">
-              <h2 className="font-medium text-(--dark-color)">
-                {c.name}
-                {c.weight !== 1 && (
-                  <span className="ml-2 text-xs font-normal">Weight x{c.weight}</span>
-                )}
-              </h2>
-              {c.description && <p className="text-sm">{c.description}</p>}
-            </div>
-            <ScoreInput
-              value={current[c.id]}
-              onChange={(n) => setValues((prev) => ({ ...prev, [c.id]: n }))}
-              disabled={isSubmitted || submitting}
-            />
+      <section className="space-y-5 rounded-lg border border-(--border-color) bg-(--white-color) p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-(--border-color) pb-4">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wide text-(--primary-color)">
+              Phase 1 &amp; Business Ideation Evaluation
+            </p>
+            <h2 className="mt-1 font-semibold text-(--dark-color)">Official Judges' Evaluation Scorecard</h2>
+            <p className="mt-1 text-sm">
+              10 criteria · 0 to {MAX_SCORE} marks each · {TOTAL_MARKS} marks total
+            </p>
           </div>
-        ))}
-      </div>
-
-      {!isSubmitted && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm">
-            {scoredCount} of {criteria.length} criteria scored
+          <p className="text-sm font-semibold text-(--dark-color)">
+            {scoredCount} / {criteria.length} scored
           </p>
-          <button
-            onClick={handleSubmit}
-            disabled={!isComplete || submitting}
-            className="rounded-md bg-(--primary-color) px-5 py-2.5 text-sm font-medium text-(--white-color) disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {submitting ? 'Submitting...' : 'Submit scores'}
-          </button>
         </div>
-      )}
 
-      {submitError && <p className="text-sm text-(--danger-color)">{submitError}</p>}
+        <div className="divide-y divide-(--border-color)">
+          {criteria.map((criterion, index) => (
+            <div key={criterion.id} className="space-y-3 py-5 first:pt-0 last:pb-0">
+              <div>
+                <div className="flex items-start justify-between gap-3">
+                  <h3 className="font-medium text-(--dark-color)">
+                    {index + 1}. {criterion.name}
+                  </h3>
+                  <span className="shrink-0 text-xs font-medium text-(--text-color)">
+                    Max {MAX_SCORE}
+                  </span>
+                </div>
+                {criterion.description && <p className="mt-1 text-sm">{criterion.description}</p>}
+              </div>
+              <p className="text-xs font-medium uppercase tracking-wide text-(--text-color)">
+                Awarded score
+              </p>
+              <ScoreInput
+                value={current[criterion.id]}
+                disabled={isSubmitted}
+                onChange={(score) =>
+                  setValues((previous) => ({ ...previous, [criterion.id]: score }))
+                }
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-(--border-color) pt-4">
+          <p className="font-semibold text-(--dark-color)">
+            Total score: {total} / {maxTotal}
+          </p>
+          {!isSubmitted && (
+            <button
+              type="button"
+              onClick={() => void handleSubmit()}
+              disabled={!isComplete || submitting}
+              className="rounded-md bg-(--primary-color) px-5 py-2.5 text-sm font-medium text-(--white-color) disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {submitting ? 'Submitting...' : 'Submit scorecard'}
+            </button>
+          )}
+        </div>
+        {submitError && <p className="text-sm text-(--danger-color)">{submitError}</p>}
+      </section>
     </div>
   )
 }

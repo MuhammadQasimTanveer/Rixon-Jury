@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { RefreshCw, Trophy } from 'lucide-react'
 import { EmptyState, ErrorState, Loading } from '../components/StateViews'
 import { getLeaderboard } from '../services/scoreService'
-import type { LeaderboardRow } from '../types'
+import { TOTAL_MARKS, type LeaderboardRow } from '../types'
 
 type ScoredRow = LeaderboardRow & { average_score: number }
 
@@ -33,7 +33,7 @@ export default function Leaderboard() {
     .sort((a, b) => b.average_score - a.average_score)
   const unscored = rows.filter((r) => r.average_score === null)
 
-
+  // Teams with the same score share a rank (1, 1, 3)
   let lastScore: number | null = null
   let lastRank = 0
   const ranked = scored.map((row, i) => {
@@ -49,7 +49,7 @@ export default function Leaderboard() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold text-(--dark-color)">Leaderboard</h1>
-          <p className="mt-1 text-sm">Average score across all judges, out of 10</p>
+          <p className="mt-1 text-sm">Average total across all judges, out of {TOTAL_MARKS}</p>
         </div>
         <button
           onClick={fetchLeaderboard}
@@ -90,6 +90,7 @@ export default function Leaderboard() {
 
               <p className="text-lg font-semibold text-(--primary-color)">
                 {row.average_score.toFixed(2)}
+                <span className="text-sm font-normal text-(--text-color)"> / {TOTAL_MARKS}</span>
               </p>
             </div>
           )

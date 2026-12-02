@@ -1,3 +1,7 @@
+// Rubric: 10 criteria, each scored 0 to MAX_SCORE
+export const MAX_SCORE = 5
+export const TOTAL_MARKS = 50
+
 export interface Judge {
   id: string
   name: string
@@ -6,14 +10,14 @@ export interface Judge {
 export interface Team {
   id: string
   name: string
-  description: string | null
+  project_title: string | null
+  track: string | null
 }
 
 export interface Criterion {
   id: string
   name: string
   description: string | null
-  weight: number
   position: number
 }
 
