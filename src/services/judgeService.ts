@@ -6,3 +6,21 @@ export async function getJudges(): Promise<Judge[]> {
   if (error) throw new Error(error.message)
   return data
 }
+
+export async function createJudge(name: string): Promise<Judge> {
+  const { data, error } = await supabase
+    .from('judges')
+    .insert({ name })
+    .select('id, name')
+    .single()
+
+  if (error) {
+    if (error.code === '23505') {
+      const judges = await getJudges()
+      const existing = judges.find((j) => j.name.toLowerCase() === name.toLowerCase())
+      if (existing) return existing
+    }
+    throw new Error(error.message)
+  }
+  return data
+}
